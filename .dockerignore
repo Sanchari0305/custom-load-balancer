@@ -1,0 +1,7 @@
+__pycache__/
+.git/
+*.pyc
+platform_metrics.db
+.env
+Custom_Traffic_Management_Platform_Report.docx
+PROJECT_REPORT.md

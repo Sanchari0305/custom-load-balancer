@@ -1,0 +1,93 @@
+services:
+  monitor:
+    build: .
+    command: python metrics.py
+    environment:
+      MONITOR_BIND_HOST: 0.0.0.0
+      MONITOR_HOST: monitor
+      AUTH_SERVICE_HOST: auth-service
+      API_SERVICE_A_HOST: api-service-a
+      API_SERVICE_B_HOST: api-service-b
+      STATIC_SERVICE_HOST: static-service
+      FALLBACK_SERVICE_HOST: fallback-service
+      DATABASE_PATH: /data/platform_metrics.db
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5-mini}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-traffic123}
+    ports:
+      - "8090:8090"
+    volumes:
+      - platform-data:/data
+
+  l4:
+    build: .
+    command: python L4_lb.py
+    depends_on:
+      - monitor
+      - api-service-a
+      - api-service-b
+    environment:
+      L4_BIND_HOST: 0.0.0.0
+      MONITOR_HOST: monitor
+      AUTH_SERVICE_HOST: auth-service
+      API_SERVICE_A_HOST: api-service-a
+      API_SERVICE_B_HOST: api-service-b
+      STATIC_SERVICE_HOST: static-service
+      FALLBACK_SERVICE_HOST: fallback-service
+    ports:
+      - "8000:8000"
+
+  l7:
+    build: .
+    command: python L7_proxy.py
+    depends_on:
+      - monitor
+      - auth-service
+      - api-service-a
+      - api-service-b
+      - static-service
+      - fallback-service
+    environment:
+      L7_BIND_HOST: 0.0.0.0
+      MONITOR_HOST: monitor
+      AUTH_SERVICE_HOST: auth-service
+      API_SERVICE_A_HOST: api-service-a
+      API_SERVICE_B_HOST: api-service-b
+      STATIC_SERVICE_HOST: static-service
+      FALLBACK_SERVICE_HOST: fallback-service
+    ports:
+      - "8080:8080"
+
+  auth-service:
+    build: .
+    command: python run_service.py auth-service
+    environment:
+      AUTH_SERVICE_BIND_HOST: 0.0.0.0
+
+  api-service-a:
+    build: .
+    command: python run_service.py api-service-a
+    environment:
+      API_SERVICE_A_BIND_HOST: 0.0.0.0
+
+  api-service-b:
+    build: .
+    command: python run_service.py api-service-b
+    environment:
+      API_SERVICE_B_BIND_HOST: 0.0.0.0
+
+  static-service:
+    build: .
+    command: python run_service.py static-service
+    environment:
+      STATIC_SERVICE_BIND_HOST: 0.0.0.0
+
+  fallback-service:
+    build: .
+    command: python run_service.py fallback-service
+    environment:
+      FALLBACK_SERVICE_BIND_HOST: 0.0.0.0
+
+volumes:
+  platform-data:
